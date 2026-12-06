@@ -1,0 +1,10 @@
+{
+  "name": "jammy-audio",
+  "version": "1.0.0",
+  "description": "Jammy Mobile: the iOS audio session, push-to-talk recording, reply playback and app links",
+  "main": "index.ts",
+  "license": "MIT",
+  "author": "James",
+  "homepage": "https://docs.expo.dev/modules/",
+  "private": true
+}

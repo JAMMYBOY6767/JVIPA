@@ -1,0 +1,196 @@
+// Everything the screens need: the link to the PC, the audio, the conversation and the orb state.
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
+
+import JammyAudio from '../../modules/jammy-audio/index.ts';
+import { JarvisLink, type SocketLike, type Status } from '../core/link.ts';
+import {
+  type ActionRequest, type DesktopState, type Entry, type OrbState, base64ToBytes, entryFor, eventsUrl, musicUrl,
+  openResult, orbState,
+} from '../core/protocol.ts';
+import type { Pairing, Settings } from './store.ts';
+
+export type LastMusic = { query: string; where: string; url: string };
+
+const makeSocket = (url: string) => new WebSocket(url) as unknown as SocketLike;
+const MAX_ENTRIES = 200;
+
+export function useJarvis(pairing: Pairing | null, settings: Settings, onUnpaired: (why: string) => void) {
+  const [status, setStatus] = useState<Status>('offline');
+  const [desktop, setDesktop] = useState<DesktopState | null>(null);
+  const [entries, setEntries] = useState<Entry[]>([]);
+  const [recording, setRecording] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [notice, setNotice] = useState<{ text: string; error: boolean } | null>(null);
+  const [music, setMusic] = useState<LastMusic | null>(null);
+  const [musicFresh, setMusicFresh] = useState(false);
+  const [level, setLevel] = useState(0);
+  const linkRef = useRef<JarvisLink | null>(null);
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+  const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const flash = useCallback((text: string, error = false) => {
+    setNotice({ text, error });
+    if (noticeTimer.current) clearTimeout(noticeTimer.current);
+    noticeTimer.current = setTimeout(() => setNotice(null), error ? 6000 : 4000);
+  }, []);
+
+  // music: the one thing JARVIS asks the phone to do
+  const onAction = useCallback(async (a: ActionRequest) => {
+    if (a.action !== 'open_music') return { ok: false, detail: "The phone doesn't know how to do that." };
+    const s = settingsRef.current;
+    const query = String(a.query ?? '').trim();
+    if (!query) return { ok: false, detail: 'There was nothing to search for.' };
+    const url = musicUrl(s.music, query, s.amazonSite);
+    const inApp = await JammyAudio.openURL(url, true);
+    const inBrowser = inApp ? false : await JammyAudio.openURL(url, false);
+    const res = openResult(s.music, inApp, inBrowser);
+    if (res.ok) {
+      setMusic({ query, where: res.detail, url });
+      setMusicFresh(true);
+      setTimeout(() => setMusicFresh(false), 8000);
+    }
+    return res;
+  }, []);
+
+  useEffect(() => {
+    if (!pairing) return;
+    const speaker = {
+      play: (pcm: Uint8Array, rate: number) => {
+        setPlaying(true);
+        JammyAudio.play(pcm, rate).catch(() => flash("Couldn't play JARVIS's reply.", true));
+      },
+      finish: () => void JammyAudio.finishPlayback(),
+      stop: () => {
+        setPlaying(false);
+        void JammyAudio.stopPlayback();
+      },
+    };
+    const link = new JarvisLink(eventsUrl(pairing.host), pairing.token, makeSocket, speaker, onAction);
+    linkRef.current = link;
+    const off = link.listen({
+      status: (s, why) => {
+        setStatus(s);
+        if (s !== 'connected') setDesktop(null);
+        if (s === 'unpaired') onUnpaired(why ?? 'Pair this phone again.');
+      },
+      state: setDesktop,
+      event: (e) => {
+        const entry = entryFor(e);
+        if (entry) setEntries((xs) => [...xs, entry].slice(-MAX_ENTRIES));
+        if (e.event === 'error' && typeof e.data.text === 'string') flash(e.data.text, true);
+      },
+      reply: (m) => {
+        if (m.type === 'refused') flash(m.why, true);
+        else if (m.type === 'error') flash(m.error, true);
+      },
+    });
+    const subs = [
+      JammyAudio.addListener('onPlaybackDone', () => setPlaying(false)),
+      JammyAudio.addListener('onLevel', (e) => setLevel(e.rms)),
+      JammyAudio.addListener('onRouteChange', (e) => {
+        if (e.lost) flash('Headphones disconnected.');
+      }),
+      JammyAudio.addListener('onInterruption', (e) => {
+        if (e.began) {
+          setRecording(false);
+          setPlaying(false);
+        }
+      }),
+    ];
+    const app = AppState.addEventListener('change', (st) => {
+      if (st === 'active') link.reconnectNow();
+    });
+    link.start();
+    return () => {
+      off();
+      subs.forEach((s) => s.remove());
+      app.remove();
+      link.close();
+      linkRef.current = null;
+    };
+  }, [pairing, onAction, onUnpaired, flash]);
+
+  useEffect(() => {
+    void JammyAudio.setMicMode(settings.mic);
+  }, [settings.mic]);
+
+  // ---------- push-to-talk ----------
+  const startTalking = useCallback(async () => {
+    const link = linkRef.current;
+    if (!link || link.status !== 'connected') {
+      flash("Not connected to the PC, so nothing would be sent.", true);
+      return;
+    }
+    if (!(await JammyAudio.requestMicPermission())) {
+      flash('Jammy needs the microphone. Allow it in Settings › Jammy.', true);
+      return;
+    }
+    if (playing || link.desktop === 'thinking' || link.desktop === 'speaking') link.stop(); // interrupt
+    try {
+      await JammyAudio.startRecording();
+      setRecording(true);
+    } catch (e) {
+      flash(e instanceof Error ? e.message : "The microphone didn't start.", true);
+    }
+  }, [flash, playing]);
+
+  const stopTalking = useCallback(async () => {
+    if (!recording) return;
+    setRecording(false);
+    setLevel(0);
+    const b64 = await JammyAudio.stopRecording();
+    const pcm = b64 ? base64ToBytes(b64) : new Uint8Array(0);
+    if (pcm.length < 16000 * 2 * 0.3) {
+      flash('Hold the button while you speak.');
+      return;
+    }
+    if (!linkRef.current?.sendAudio(pcm)) flash("Lost the connection; that didn't go. Try again.", true);
+  }, [recording, flash]);
+
+  const cancelTalking = useCallback(async () => {
+    setRecording(false);
+    await JammyAudio.cancelRecording();
+  }, []);
+
+  const sendText = useCallback((text: string) => {
+    const t = text.trim();
+    if (!t) return true;
+    const ok = linkRef.current?.sendText(t) ?? false;
+    if (!ok) flash("Not connected; that didn't go.", true);
+    return ok;
+  }, [flash]);
+
+  const answer = useCallback((yes: boolean) => {
+    if (!linkRef.current?.answer(yes)) {
+      flash("Not connected; the answer didn't go.", true);
+      return; // the question is still open
+    }
+    // if the PC turns it down (the question already ended), the refusal is shown
+    setEntries((xs) => xs.map((x) => (x.kind === 'confirm' && !x.answered ? { ...x, answered: true } : x)));
+  }, [flash]);
+
+  const stop = useCallback(() => {
+    linkRef.current?.silence();
+    if (!linkRef.current?.stop()) setPlaying(false);
+  }, []);
+
+  const orb: OrbState = orbState(desktop, {
+    connected: status === 'connected',
+    recording,
+    playing,
+    error: notice?.error ?? false,
+    music: musicFresh,
+  });
+  const confirmPending = desktop === 'confirming'
+    ? [...entries].reverse().find((e) => e.kind === 'confirm' && !e.answered) ?? null
+    : null;
+
+  return {
+    status, desktop, entries, orb, level, recording, playing, notice, music, confirmPending,
+    startTalking, stopTalking, cancelTalking, sendText, answer, stop,
+    reopenMusic: () => music && JammyAudio.openURL(music.url, false),
+  };
+}

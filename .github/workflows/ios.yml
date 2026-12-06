@@ -1,0 +1,73 @@
+# Builds an UNSIGNED Jammy.ipa on GitHub's macOS machines (no Mac, no paid Apple account).
+# SideStore signs it on your iPhone with your free Apple ID when you install it.
+#
+# Runs on every push to main, and by hand (Actions › Build iOS › Run workflow).
+# A tag like v1.0.3 also publishes the .ipa as a GitHub Release, so you can download it on the phone.
+
+name: Build iOS
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write # only used to publish a Release for v* tags
+
+jobs:
+  ipa:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Typecheck and test
+        run: |
+          npx tsc --noEmit
+          npm test
+
+      - name: Generate the iOS project
+        run: npx expo prebuild --platform ios --clean
+
+      - name: Build (unsigned)
+        run: |
+          xcodebuild -version
+          WS=$(ls -d ios/*.xcworkspace | head -1)
+          SCHEME=$(basename "$WS" .xcworkspace)
+          echo "workspace $WS, scheme $SCHEME"
+          xcodebuild archive \
+            -workspace "$WS" -scheme "$SCHEME" -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/Jammy.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            | tail -n 80
+          test "${PIPESTATUS[0]}" -eq 0
+
+      - name: Package Jammy.ipa
+        run: |
+          APP=$(ls -d "$RUNNER_TEMP"/Jammy.xcarchive/Products/Applications/*.app | head -1)
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$APP" "$RUNNER_TEMP/ipa/Payload/"
+          (cd "$RUNNER_TEMP/ipa" && zip -qry "$GITHUB_WORKSPACE/Jammy.ipa" Payload)
+          ls -lh Jammy.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Jammy-ipa
+          path: Jammy.ipa
+          retention-days: 30
+
+      - name: Publish the release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" Jammy.ipa --title "Jammy $GITHUB_REF_NAME" --notes "Unsigned build. Install it with SideStore."

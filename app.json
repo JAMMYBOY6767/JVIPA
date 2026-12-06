@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "Jammy",
+    "slug": "jammy-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#060912",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "dev.jammy.mobile",
+      "config": {
+        "usesNonExemptEncryption": false
+      },
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "Jammy records only while you hold the talk button, and sends it to JARVIS on your PC.",
+        "UIBackgroundModes": ["audio"]
+      }
+    },
+    "plugins": [
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": "Jammy doesn't use Face ID."
+        }
+      ]
+    ]
+  }
+}
