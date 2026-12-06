@@ -24,19 +24,22 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26 # runs the .ts tests directly, like on the PC
           cache: npm
 
+      # Each step goes through .github/report.sh, which turns a failure's error lines into a
+      # public annotation (the full log is only visible when signed in).
       - name: Install
-        run: npm ci
+        run: bash .github/report.sh "Install" npm ci
 
-      - name: Typecheck and test
-        run: |
-          npx tsc --noEmit
-          npm test
+      - name: Typecheck
+        run: bash .github/report.sh "Typecheck" npx tsc --noEmit
+
+      - name: Test
+        run: bash .github/report.sh "Test" npm test
 
       - name: Generate the iOS project
-        run: npx expo prebuild --platform ios --clean
+        run: bash .github/report.sh "Prebuild" npx expo prebuild --platform ios --clean
 
       - name: Build (unsigned)
         run: |
@@ -44,13 +47,11 @@ jobs:
           WS=$(ls -d ios/*.xcworkspace | head -1)
           SCHEME=$(basename "$WS" .xcworkspace)
           echo "workspace $WS, scheme $SCHEME"
-          xcodebuild archive \
+          bash .github/report.sh "Xcode build" xcodebuild archive -quiet \
             -workspace "$WS" -scheme "$SCHEME" -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/Jammy.xcarchive" \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            | tail -n 80
-          test "${PIPESTATUS[0]}" -eq 0
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
 
       - name: Package Jammy.ipa
         run: |
