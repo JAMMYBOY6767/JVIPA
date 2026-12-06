@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  playResult, shortcutCallback, shortcutUrl,
+  musicHomeUrl, playResult, shortcutCallback, shortcutUrl,
   backoff, base64ToBytes, chunks, entryFor, linksIn, musicUrl, normaliseHost, openResult, orbState,
 } from '../src/core/protocol.ts';
 
@@ -15,6 +15,8 @@ test('only a Tailscale name is accepted as the PC address', () => {
 });
 
 test('music links', () => {
+  assert.equal(musicHomeUrl('amazon'), 'https://music.amazon.co.uk/');
+  assert.equal(musicHomeUrl('youtube'), 'https://music.youtube.com/');
   assert.equal(musicUrl('youtube', 'Chon & friends'), 'https://music.youtube.com/search?q=Chon%20%26%20friends');
   assert.equal(musicUrl('amazon', 'Muse'), 'https://music.amazon.co.uk/search/Muse');
   assert.equal(musicUrl('amazon', 'Muse', 'music.amazon.com'), 'https://music.amazon.com/search/Muse');

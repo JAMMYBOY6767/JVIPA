@@ -61,6 +61,11 @@ export const MUSIC_APPS: Record<MusicApp, string> = {
   amazon: 'Amazon Music',
 };
 
+/** The music app itself, with nothing searched. */
+export function musicHomeUrl(app: MusicApp, amazonSite = 'music.amazon.co.uk'): string {
+  return app === 'amazon' ? `https://${amazonSite}/` : 'https://music.youtube.com/';
+}
+
 /** A search link in the chosen app. Plain web links: the app opens if it claims them. */
 export function musicUrl(app: MusicApp, query: string, amazonSite = 'music.amazon.co.uk'): string {
   const q = encodeURIComponent(query.trim());

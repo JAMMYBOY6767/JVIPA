@@ -7,7 +7,7 @@ import JammyAudio from '../../modules/jammy-audio/index.ts';
 import { JarvisLink, type SocketLike, type Status } from '../core/link.ts';
 import {
   type ActionRequest, type DesktopState, type Entry, type OrbState, SHORTCUT_NAME, type ShortcutOutcome,
-  base64ToBytes, entryFor, eventsUrl, musicUrl, openResult, orbState, playResult, shortcutCallback, shortcutUrl,
+  base64ToBytes, entryFor, eventsUrl, musicHomeUrl, musicUrl, openResult, orbState, playResult, shortcutCallback, shortcutUrl,
 } from '../core/protocol.ts';
 import type { Pairing, Settings } from './store.ts';
 
@@ -65,6 +65,11 @@ export function useJarvis(pairing: Pairing | null, settings: Settings, onUnpaire
     if (a.action !== 'open_music') return { ok: false, detail: "The phone doesn't know how to do that." };
     const s = settingsRef.current;
     const query = String(a.query ?? '').trim();
+    if (a.kind === 'app') {  // "open Amazon Music": the app itself
+      const home = musicHomeUrl(s.music, s.amazonSite);
+      const inApp = await JammyAudio.openURL(home, true);
+      return openResult(s.music, inApp, inApp ? false : await JammyAudio.openURL(home, false));
+    }
     if (!query) return { ok: false, detail: 'There was nothing to search for.' };
     const url = musicUrl(s.music, query, s.amazonSite);
     if (s.music === 'amazon' && s.amazonMode === 'play') {
