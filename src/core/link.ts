@@ -59,6 +59,7 @@ export class JarvisLink {
   status: Status = 'offline';
   desktop: DesktopState | null = null;
   phoneName = '';
+  private music = '';
   private ws: SocketLike | null = null;
   private attempt = 0;
   private retry: ReturnType<typeof setTimeout> | null = null;
@@ -150,6 +151,13 @@ export class JarvisLink {
   }
 
   // ---------- internals ----------
+  /** Which music app this phone uses: the PC plays Spotify itself, so it needs to know. */
+  setMusic(music: string): void {
+    if (music === this.music) return;
+    this.music = music;
+    this.send({ type: 'prefs', music });  // sent again in every hello, so a closed socket loses nothing
+  }
+
   private isOpen(): boolean {
     return this.status === 'connected' && this.ws !== null && this.ws.readyState === OPEN;
   }
@@ -192,7 +200,9 @@ export class JarvisLink {
     }
     this.ws = ws;
     ws.binaryType = 'arraybuffer';
-    ws.onopen = () => ws.send(JSON.stringify({ type: 'hello', phone_token: this.token, app: APP_VERSION }));
+    ws.onopen = () => ws.send(JSON.stringify({
+      type: 'hello', phone_token: this.token, app: APP_VERSION, ...(this.music ? { music: this.music } : {}),
+    }));
     ws.onmessage = (e) => {
       if (this.ws === ws) this.received(e.data);
     };

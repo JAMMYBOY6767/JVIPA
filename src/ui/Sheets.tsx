@@ -129,8 +129,10 @@ export function SettingsSheet({ visible, onClose, status, host, settings, onChan
         />
         <Choice
           label="Music app" value={settings.music} onChange={(music) => onChange({ ...settings, music })}
-          options={[['youtube', MUSIC_APPS.youtube], ['amazon', MUSIC_APPS.amazon]]}
-          note="'Play…' opens a search in this app. You tap play: iOS doesn't let Jammy control another app's music."
+          options={[['spotify', MUSIC_APPS.spotify], ['amazon', MUSIC_APPS.amazon], ['youtube', MUSIC_APPS.youtube]]}
+          note={settings.music === 'spotify'
+            ? "'Play…' starts the song in Spotify on this phone. Needs Spotify Premium, and Spotify connected in JARVIS's Settings on the PC."
+            : "'Play…' opens a search in this app. You tap play: this app doesn't let Jammy start songs."}
         />
         {settings.music === 'amazon' && (
           <Choice

@@ -18,7 +18,7 @@ export type Settings = {
 };
 
 export const DEFAULT_SETTINGS: Settings = {
-  mic: 'headphones', music: 'amazon', amazonSite: 'music.amazon.co.uk', amazonMode: 'play',
+  mic: 'headphones', music: 'amazon', amazonSite: 'music.amazon.co.uk', amazonMode: 'open',
 };
 
 export async function loadPairing(): Promise<Pairing | null> {

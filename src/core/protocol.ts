@@ -12,7 +12,7 @@ export type JarvisEvent = {
 };
 
 /** Sent in hello so the PC's log says which app a phone runs. Keep in step with app.json. */
-export const APP_VERSION = '1.1.2';
+export const APP_VERSION = '1.2.0';
 
 /** Why a song was only opened, not played: set to open the search, or an app that can't be told to play. */
 export type Autoplay = 'off' | 'unsupported';
@@ -60,21 +60,26 @@ export function parse(raw: string): ServerMsg | null {
 
 // ---------- music on the phone ----------
 
-export type MusicApp = 'youtube' | 'amazon';
+// Spotify is played by the PC: it finds the song with your account and starts it on this iPhone's
+// Spotify. The phone only tells the PC that Spotify is its choice, and opens Spotify when asked.
+export type MusicApp = 'spotify' | 'youtube' | 'amazon';
 
 export const MUSIC_APPS: Record<MusicApp, string> = {
+  spotify: 'Spotify',
   youtube: 'YouTube Music',
   amazon: 'Amazon Music',
 };
 
 /** The music app itself, with nothing searched. */
 export function musicHomeUrl(app: MusicApp, amazonSite = 'music.amazon.co.uk'): string {
+  if (app === 'spotify') return 'spotify:';
   return app === 'amazon' ? `https://${amazonSite}/` : 'https://music.youtube.com/';
 }
 
 /** A search link in the chosen app. Plain web links: the app opens if it claims them. */
 export function musicUrl(app: MusicApp, query: string, amazonSite = 'music.amazon.co.uk'): string {
   const q = encodeURIComponent(query.trim());
+  if (app === 'spotify') return `spotify:search:${q}`;
   return app === 'amazon' ? `https://${amazonSite}/search/${q}` : `https://music.youtube.com/search?q=${q}`;
 }
 

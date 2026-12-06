@@ -93,30 +93,31 @@ To unpair: Jammy › Settings › **Unpair this phone**. To revoke every phone f
 - Holding the button while he's talking interrupts him. **Stop** stops him.
 - If JARVIS needs a yes (anything marked CONFIRM), it shows on the phone: say yes or tap.
   Only the phone that asked can answer it, and the laptop can't answer for the phone.
-- **Music:** "play Chon" opens a search in YouTube Music or Amazon Music (Settings › Music app).
-  You tap play. Pause and skip stay on your headphones and lock screen; iOS doesn't let one app
-  control another's music.
+- **Music:** "play Chon" plays it in Spotify (see 6), or opens a search in Amazon Music or YouTube
+  Music where you tap play (Settings › Music app). Pause and skip stay on your headphones and lock
+  screen.
 - **Microphone** (Settings): *Headphone mic* uses your Bluetooth headset's mic, which switches the
   headset to call quality while you hold the button. *Phone mic* uses the iPhone's mic and keeps
   music in full quality.
 
-## 6. Amazon Music that plays by itself (two minutes, once)
+## 6. Songs that play by themselves: Spotify
 
-Amazon Music can't be told to play by another app, but a Shortcut can. Make one called exactly
-**Jammy Play**:
+Only Spotify lets JARVIS start a song on the phone. Amazon Music and YouTube Music don't let any
+other app (or a Shortcut) play a song, so with those Jammy opens the search and you tap play.
 
-1. Open **Shortcuts** › **+**. Tap the name at the top and call it `Jammy Play` (capitals and space
-   exactly like that).
-2. **Add Action** › search **Amazon Music** › pick the action that plays what you type.
-3. In that action, tap the place where you'd type the song › **Select Variable** › **Shortcut Input**.
-4. Tap the **ⓘ** (shortcut details) and set it to receive **Text** if it asks what input it takes.
-5. Tap **Done**. Test it once from the Shortcuts app if you like.
+Spotify needs **Premium** (Spotify's rule for apps that pick songs). Once:
 
-In Jammy › Settings: **Music app: Amazon Music** and **When you ask for a song: Play it**.
+1. On **developer.spotify.com/dashboard**, log in and **Create app**: any name, Redirect URI
+   `http://127.0.0.1:8768/callback`, tick **Web API**, agree, **Save**. Copy its **Client ID**
+   (never the client secret).
+2. On the PC, in JARVIS › **Settings › Spotify**: paste the Client ID and press **Connect**. Your
+   browser opens Spotify's sign-in; agree. The PC keeps the sign-in; the phone never sees it.
+3. On the iPhone: the **Spotify** app installed and signed in, and Jammy › Settings › **Music app:
+   Spotify**.
 
-Now "play Chon" runs the shortcut, Amazon Music plays it, and Shortcuts hands you back to Jammy.
-JARVIS says "Playing…" only when the shortcut reported it worked; if it failed he tells you why.
-The first time, iOS asks whether Jammy may open Shortcuts: allow it.
+Now "play Chon" into Jammy: the PC finds it on your account and starts it in Spotify on the iPhone.
+If Spotify isn't running on the phone, Jammy opens it first. JARVIS says "Playing…" only when
+Spotify accepted it, and tells you why if not.
 
 ## 7. Updating
 

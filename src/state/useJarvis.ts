@@ -6,7 +6,7 @@ import { AppState, Linking } from 'react-native';
 import JammyAudio from '../../modules/jammy-audio/index.ts';
 import { JarvisLink, type SocketLike, type Status } from '../core/link.ts';
 import {
-  type ActionRequest, type Autoplay, type DesktopState, type Entry, type OrbState, SHORTCUT_NAME, type ShortcutOutcome,
+  type ActionRequest, type Autoplay, type DesktopState, type Entry, MUSIC_APPS, type OrbState, SHORTCUT_NAME, type ShortcutOutcome,
   base64ToBytes, entryFor, eventsUrl, musicHomeUrl, musicUrl, openResult, orbState, playResult, shortcutCallback, shortcutUrl,
 } from '../core/protocol.ts';
 import type { Pairing, Settings } from './store.ts';
@@ -65,6 +65,10 @@ export function useJarvis(pairing: Pairing | null, settings: Settings, onUnpaire
     if (a.action !== 'open_music') return { ok: false, detail: "The phone doesn't know how to do that." };
     const s = settingsRef.current;
     const query = String(a.query ?? '').trim();
+    if (a.kind === 'app' && s.music === 'spotify') {  // the PC wants Spotify running, to play on it
+      const opened = await JammyAudio.openURL(musicHomeUrl('spotify'), false);
+      return opened ? { ok: true, detail: MUSIC_APPS.spotify } : { ok: false, detail: "The phone couldn't open Spotify. Is it installed?" };
+    }
     if (a.kind === 'app') {  // "open Amazon Music": the app itself
       const home = musicHomeUrl(s.music, s.amazonSite);
       const inApp = await JammyAudio.openURL(home, true);
@@ -110,6 +114,7 @@ export function useJarvis(pairing: Pairing | null, settings: Settings, onUnpaire
       },
     };
     const link = new JarvisLink(eventsUrl(pairing.host), pairing.token, makeSocket, speaker, onAction);
+    link.setMusic(settingsRef.current.music);
     linkRef.current = link;
     const off = link.listen({
       status: (s, why) => {
@@ -157,6 +162,10 @@ export function useJarvis(pairing: Pairing | null, settings: Settings, onUnpaire
   useEffect(() => {
     void JammyAudio.setMicMode(settings.mic);
   }, [settings.mic]);
+
+  useEffect(() => {
+    linkRef.current?.setMusic(settings.music);
+  }, [settings.music]);
 
   // ---------- push-to-talk ----------
   const startTalking = useCallback(async () => {
