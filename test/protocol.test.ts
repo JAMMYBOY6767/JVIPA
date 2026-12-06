@@ -2,9 +2,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  musicHomeUrl, playResult, shortcutCallback, shortcutUrl,
+  APP_VERSION, musicHomeUrl, playResult, shortcutCallback, shortcutUrl,
   backoff, base64ToBytes, chunks, entryFor, linksIn, musicUrl, normaliseHost, openResult, orbState,
 } from '../src/core/protocol.ts';
+
+test('the version the app reports is the one it ships as', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const app = JSON.parse(await readFile(new URL('../app.json', import.meta.url), 'utf8'));
+  assert.equal(APP_VERSION, app.expo.version);
+});
 
 test('only a Tailscale name is accepted as the PC address', () => {
   assert.equal(normaliseHost(' https://Laptop.tail12ab.ts.net/ '), 'laptop.tail12ab.ts.net');

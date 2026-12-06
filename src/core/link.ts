@@ -7,7 +7,7 @@
 // - A token the PC refuses (unpaired, forgotten) is not retried; the app asks to pair again.
 
 import {
-  type ActionRequest, type DesktopState, type JarvisEvent, PHONE_RATE, type ServerMsg, backoff, chunks, parse,
+  APP_VERSION, type ActionRequest, type Autoplay, type DesktopState, type JarvisEvent, PHONE_RATE, type ServerMsg, backoff, chunks, parse,
 } from './protocol.ts';
 
 export interface SocketLike {
@@ -29,7 +29,8 @@ export interface Speaker {
   stop(): unknown;
 }
 
-export type ActionHandler = (a: ActionRequest) => Promise<{ ok: boolean; detail: string; playing?: boolean }>;
+export type ActionResult = { ok: boolean; detail: string; playing?: boolean; autoplay?: Autoplay };
+export type ActionHandler = (a: ActionRequest) => Promise<ActionResult>;
 
 export type Status = 'connecting' | 'connected' | 'offline' | 'unpaired';
 
@@ -191,7 +192,7 @@ export class JarvisLink {
     }
     this.ws = ws;
     ws.binaryType = 'arraybuffer';
-    ws.onopen = () => ws.send(JSON.stringify({ type: 'hello', phone_token: this.token }));
+    ws.onopen = () => ws.send(JSON.stringify({ type: 'hello', phone_token: this.token, app: APP_VERSION }));
     ws.onmessage = (e) => {
       if (this.ws === ws) this.received(e.data);
     };
@@ -299,13 +300,16 @@ export class JarvisLink {
   }
 
   private async runAction(a: ActionRequest): Promise<void> {
-    let res: { ok: boolean; detail: string; playing?: boolean };
+    let res: ActionResult;
     try {
       res = await this.onAction(a);
     } catch (e) {
       res = { ok: false, detail: e instanceof Error ? e.message : 'It failed on the phone.' };
     }
-    this.send({ type: 'action_result', id: a.id, ok: res.ok, detail: res.detail, playing: res.playing === true });
+    this.send({
+      type: 'action_result', id: a.id, ok: res.ok, detail: res.detail, playing: res.playing === true,
+      ...(res.autoplay ? { autoplay: res.autoplay } : {}),
+    });
   }
 
   private heartbeat(): void {

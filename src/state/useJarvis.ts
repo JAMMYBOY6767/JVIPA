@@ -6,7 +6,7 @@ import { AppState, Linking } from 'react-native';
 import JammyAudio from '../../modules/jammy-audio/index.ts';
 import { JarvisLink, type SocketLike, type Status } from '../core/link.ts';
 import {
-  type ActionRequest, type DesktopState, type Entry, type OrbState, SHORTCUT_NAME, type ShortcutOutcome,
+  type ActionRequest, type Autoplay, type DesktopState, type Entry, type OrbState, SHORTCUT_NAME, type ShortcutOutcome,
   base64ToBytes, entryFor, eventsUrl, musicHomeUrl, musicUrl, openResult, orbState, playResult, shortcutCallback, shortcutUrl,
 } from '../core/protocol.ts';
 import type { Pairing, Settings } from './store.ts';
@@ -84,7 +84,10 @@ export function useJarvis(pairing: Pairing | null, settings: Settings, onUnpaire
     }
     const inApp = await JammyAudio.openURL(url, true);
     const inBrowser = inApp ? false : await JammyAudio.openURL(url, false);
-    const res = openResult(s.music, inApp, inBrowser);
+    const res = {
+      ...openResult(s.music, inApp, inBrowser),
+      autoplay: (s.music === 'amazon' ? 'off' : 'unsupported') as Autoplay,  // tells JARVIS why it didn't play
+    };
     if (res.ok) {
       setMusic({ query, where: res.detail, url });
       setMusicFresh(true);

@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 
-import { JarvisLink, type SocketLike, pair } from '../src/core/link.ts';
+import { type ActionResult, JarvisLink, type SocketLike, pair } from '../src/core/link.ts';
 import type { ServerMsg } from '../src/core/protocol.ts';
 
 // JammyVoice's Python, e.g. ../jammyvoice/.venv/Scripts/python.exe. Without it this test is skipped.
@@ -59,9 +59,13 @@ test('pairing, talking, music, stop and being forgotten', { skip: HAVE_PY ? fals
   let finished = 0;
   const speaker = { play: (p: Uint8Array) => played.push(p), finish: () => finished++, stop: () => {} };
   const actions: unknown[] = [];
+  const answers: ActionResult[] = [
+    { ok: true, detail: 'Amazon Music', playing: true },
+    { ok: true, detail: 'Amazon Music', autoplay: 'off' }, // set to open the search: it says why
+  ];
   const link = new JarvisLink(url, token, make, speaker, async (a) => {
     actions.push(a);
-    return { ok: true, detail: 'Amazon Music', playing: true };
+    return answers.shift()!;
   });
   const statuses: string[] = [];
   const said: string[] = [];
@@ -90,8 +94,11 @@ test('pairing, talking, music, stop and being forgotten', { skip: HAVE_PY ? fals
   // music: JARVIS asks the phone, and reports exactly what the phone answered
   assert.ok(link.sendText('music Muse'));
   await until(() => said.length > 0);
-  assert.deepEqual(JSON.parse(said[0]), { ok: true, detail: 'Amazon Music', playing: true });
+  assert.deepEqual(JSON.parse(said[0]), { ok: true, detail: 'Amazon Music', playing: true, autoplay: null });
   assert.equal((actions[0] as { action: string }).action, 'open_music');
+  assert.ok(link.sendText('music Chon'));
+  await until(() => said.length > 1);
+  assert.deepEqual(JSON.parse(said[1]), { ok: true, detail: 'Amazon Music', playing: false, autoplay: 'off' });
 
   // a refusal arrives as a refusal
   link.sendText('busy');
