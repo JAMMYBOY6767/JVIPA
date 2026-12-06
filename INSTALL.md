@@ -100,7 +100,25 @@ To unpair: Jammy › Settings › **Unpair this phone**. To revoke every phone f
   headset to call quality while you hold the button. *Phone mic* uses the iPhone's mic and keeps
   music in full quality.
 
-## 6. Updating
+## 6. Amazon Music that plays by itself (two minutes, once)
+
+Amazon Music can't be told to play by another app, but a Shortcut can. Make one called exactly
+**Jammy Play**:
+
+1. Open **Shortcuts** › **+**. Tap the name at the top and call it `Jammy Play` (capitals and space
+   exactly like that).
+2. **Add Action** › search **Amazon Music** › pick the action that plays what you type.
+3. In that action, tap the place where you'd type the song › **Select Variable** › **Shortcut Input**.
+4. Tap the **ⓘ** (shortcut details) and set it to receive **Text** if it asks what input it takes.
+5. Tap **Done**. Test it once from the Shortcuts app if you like.
+
+In Jammy › Settings: **Music app: Amazon Music** and **When you ask for a song: Play it**.
+
+Now "play Chon" runs the shortcut, Amazon Music plays it, and Shortcuts hands you back to Jammy.
+JARVIS says "Playing…" only when the shortcut reported it worked; if it failed he tells you why.
+The first time, iOS asks whether Jammy may open Shortcuts: allow it.
+
+## 7. Updating
 
 Change the code, push to `main` (or tag a version), wait for the build, install the new `.ipa` in
 SideStore over the old one. Your pairing stays in the Keychain.

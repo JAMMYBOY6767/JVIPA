@@ -2,7 +2,7 @@
   "expo": {
     "name": "Jammy",
     "slug": "jammy-mobile",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -15,7 +15,12 @@
       },
       "infoPlist": {
         "NSMicrophoneUsageDescription": "Jammy records only while you hold the talk button, and sends it to JARVIS on your PC.",
-        "UIBackgroundModes": ["audio"]
+        "UIBackgroundModes": [
+          "audio"
+        ],
+        "LSApplicationQueriesSchemes": [
+          "shortcuts"
+        ]
       }
     },
     "plugins": [
@@ -25,6 +30,7 @@
           "faceIDPermission": "Jammy doesn't use Face ID."
         }
       ]
-    ]
+    ],
+    "scheme": "jammy"
   }
 }

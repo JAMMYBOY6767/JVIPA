@@ -1,13 +1,13 @@
 // Everything the screens need: the link to the PC, the audio, the conversation and the orb state.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Linking } from 'react-native';
 
 import JammyAudio from '../../modules/jammy-audio/index.ts';
 import { JarvisLink, type SocketLike, type Status } from '../core/link.ts';
 import {
-  type ActionRequest, type DesktopState, type Entry, type OrbState, base64ToBytes, entryFor, eventsUrl, musicUrl,
-  openResult, orbState,
+  type ActionRequest, type DesktopState, type Entry, type OrbState, SHORTCUT_NAME, type ShortcutOutcome,
+  base64ToBytes, entryFor, eventsUrl, musicUrl, openResult, orbState, playResult, shortcutCallback, shortcutUrl,
 } from '../core/protocol.ts';
 import type { Pairing, Settings } from './store.ts';
 
@@ -15,6 +15,29 @@ export type LastMusic = { query: string; where: string; url: string };
 
 const makeSocket = (url: string) => new WebSocket(url) as unknown as SocketLike;
 const MAX_ENTRIES = 200;
+const SHORTCUT_WAIT_MS = 25_000;
+
+/** Run the "Jammy Play" shortcut with this query and wait for Shortcuts to call back. */
+async function runShortcut(query: string): Promise<{ outcome: ShortcutOutcome | 'timeout' | 'no-shortcuts'; message: string }> {
+  let sub: { remove: () => void } | null = null;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const answer = new Promise<{ outcome: ShortcutOutcome | 'timeout'; message: string }>((resolve) => {
+    sub = Linking.addEventListener('url', ({ url }) => {
+      const cb = shortcutCallback(url);
+      if (cb) resolve(cb);
+    });
+    timer = setTimeout(() => resolve({ outcome: 'timeout', message: '' }), SHORTCUT_WAIT_MS);
+  });
+  try {
+    if (!(await JammyAudio.openURL(shortcutUrl(SHORTCUT_NAME, query), false))) {
+      return { outcome: 'no-shortcuts', message: '' };
+    }
+    return await answer;
+  } finally {
+    (sub as { remove: () => void } | null)?.remove();
+    if (timer) clearTimeout(timer);
+  }
+}
 
 export function useJarvis(pairing: Pairing | null, settings: Settings, onUnpaired: (why: string) => void) {
   const [status, setStatus] = useState<Status>('offline');
@@ -44,6 +67,16 @@ export function useJarvis(pairing: Pairing | null, settings: Settings, onUnpaire
     const query = String(a.query ?? '').trim();
     if (!query) return { ok: false, detail: 'There was nothing to search for.' };
     const url = musicUrl(s.music, query, s.amazonSite);
+    if (s.music === 'amazon' && s.amazonMode === 'play') {
+      const r = await runShortcut(query);
+      const res = playResult(r.outcome, r.message);
+      if (res.playing) {
+        setMusic({ query, where: 'Amazon Music (playing)', url });
+        setMusicFresh(true);
+        setTimeout(() => setMusicFresh(false), 8000);
+      }
+      return res;
+    }
     const inApp = await JammyAudio.openURL(url, true);
     const inBrowser = inApp ? false : await JammyAudio.openURL(url, false);
     const res = openResult(s.music, inApp, inBrowser);

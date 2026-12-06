@@ -13,9 +13,13 @@ export type Settings = {
   mic: 'headphones' | 'phone';
   music: MusicApp;
   amazonSite: 'music.amazon.co.uk' | 'music.amazon.com';
+  // 'play': run the "Jammy Play" shortcut so Amazon Music plays it; 'open': open the search
+  amazonMode: 'play' | 'open';
 };
 
-export const DEFAULT_SETTINGS: Settings = { mic: 'headphones', music: 'youtube', amazonSite: 'music.amazon.co.uk' };
+export const DEFAULT_SETTINGS: Settings = {
+  mic: 'headphones', music: 'amazon', amazonSite: 'music.amazon.co.uk', amazonMode: 'play',
+};
 
 export async function loadPairing(): Promise<Pairing | null> {
   const [host, token] = await Promise.all([

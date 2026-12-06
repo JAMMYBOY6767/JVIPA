@@ -67,6 +67,59 @@ export function musicUrl(app: MusicApp, query: string, amazonSite = 'music.amazo
   return app === 'amazon' ? `https://${amazonSite}/search/${q}` : `https://music.youtube.com/search?q=${q}`;
 }
 
+// Amazon Music can't be told to play by another app, but an iOS Shortcut can use its "play"
+// action. Jammy runs the user's shortcut by name with the song as its input, and Shortcuts calls
+// back jammy://music/ok (or error / cancel) when it's done: that's how we know what happened.
+export const SHORTCUT_NAME = 'Jammy Play';
+
+export type ShortcutOutcome = 'ok' | 'error' | 'cancel';
+
+export function shortcutUrl(name: string, query: string): string {
+  const e = encodeURIComponent;
+  return `shortcuts://x-callback-url/run-shortcut?name=${e(name)}&input=text&text=${e(query.trim())}`
+    + `&x-success=${e('jammy://music/ok')}&x-error=${e('jammy://music/error')}`
+    + `&x-cancel=${e('jammy://music/cancel')}`;
+}
+
+/** Shortcuts' callback, or null if the URL isn't one. */
+export function shortcutCallback(url: string): { outcome: ShortcutOutcome; message: string } | null {
+  const m = /^jammy:\/\/music\/(ok|error|cancel)(?:\?(.*))?$/.exec(url);
+  if (!m) return null;
+  let message = '';
+  for (const part of (m[2] ?? '').split('&')) {
+    const [k, v] = part.split('=');
+    if (k === 'errorMessage' && v) {
+      try {
+        message = decodeURIComponent(v.replace(/\+/g, ' '));
+      } catch {
+        message = v;
+      }
+    }
+  }
+  return { outcome: m[1] as ShortcutOutcome, message };
+}
+
+/** What to tell JARVIS after running the shortcut. "playing" only when Shortcuts said it worked. */
+export function playResult(
+  outcome: ShortcutOutcome | 'timeout' | 'no-shortcuts', message = '',
+): { ok: boolean; detail: string; playing: boolean } {
+  switch (outcome) {
+    case 'ok':
+      return { ok: true, detail: MUSIC_APPS.amazon, playing: true };
+    case 'cancel':
+      return { ok: false, detail: 'The shortcut was cancelled.', playing: false };
+    case 'error':
+      return {
+        ok: false, playing: false,
+        detail: message ? `The "${SHORTCUT_NAME}" shortcut failed: ${message}` : `The "${SHORTCUT_NAME}" shortcut failed.`,
+      };
+    case 'no-shortcuts':
+      return { ok: false, detail: "The phone couldn't open the Shortcuts app.", playing: false };
+    case 'timeout':
+      return { ok: false, detail: `The "${SHORTCUT_NAME}" shortcut didn't report back.`, playing: false };
+  }
+}
+
 /** What to tell JARVIS after trying to open music. Never claims more than happened. */
 export function openResult(app: MusicApp, inApp: boolean, inBrowser: boolean): { ok: boolean; detail: string } {
   if (inApp) return { ok: true, detail: MUSIC_APPS[app] };

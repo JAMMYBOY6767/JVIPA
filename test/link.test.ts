@@ -61,7 +61,7 @@ test('pairing, talking, music, stop and being forgotten', { skip: HAVE_PY ? fals
   const actions: unknown[] = [];
   const link = new JarvisLink(url, token, make, speaker, async (a) => {
     actions.push(a);
-    return { ok: true, detail: 'YouTube Music' };
+    return { ok: true, detail: 'Amazon Music', playing: true };
   });
   const statuses: string[] = [];
   const said: string[] = [];
@@ -90,7 +90,7 @@ test('pairing, talking, music, stop and being forgotten', { skip: HAVE_PY ? fals
   // music: JARVIS asks the phone, and reports exactly what the phone answered
   assert.ok(link.sendText('music Muse'));
   await until(() => said.length > 0);
-  assert.deepEqual(JSON.parse(said[0]), { ok: true, detail: 'YouTube Music' });
+  assert.deepEqual(JSON.parse(said[0]), { ok: true, detail: 'Amazon Music', playing: true });
   assert.equal((actions[0] as { action: string }).action, 'open_music');
 
   // a refusal arrives as a refusal

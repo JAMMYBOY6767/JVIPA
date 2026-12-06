@@ -134,6 +134,16 @@ export function SettingsSheet({ visible, onClose, status, host, settings, onChan
         />
         {settings.music === 'amazon' && (
           <Choice
+            label="When you ask for a song" value={settings.amazonMode}
+            onChange={(amazonMode) => onChange({ ...settings, amazonMode })}
+            options={[['play', 'Play it'], ['open', 'Open the search']]}
+            note={settings.amazonMode === 'play'
+              ? 'Runs your "Jammy Play" shortcut, which tells Amazon Music to play it. See INSTALL.md for the two-minute setup.'
+              : 'Opens the search in Amazon Music; you tap play.'}
+          />
+        )}
+        {settings.music === 'amazon' && (
+          <Choice
             label="Amazon Music site" value={settings.amazonSite}
             onChange={(amazonSite) => onChange({ ...settings, amazonSite })}
             options={[['music.amazon.co.uk', 'UK'], ['music.amazon.com', 'US']]}

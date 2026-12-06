@@ -29,7 +29,7 @@ export interface Speaker {
   stop(): unknown;
 }
 
-export type ActionHandler = (a: ActionRequest) => Promise<{ ok: boolean; detail: string }>;
+export type ActionHandler = (a: ActionRequest) => Promise<{ ok: boolean; detail: string; playing?: boolean }>;
 
 export type Status = 'connecting' | 'connected' | 'offline' | 'unpaired';
 
@@ -299,13 +299,13 @@ export class JarvisLink {
   }
 
   private async runAction(a: ActionRequest): Promise<void> {
-    let res: { ok: boolean; detail: string };
+    let res: { ok: boolean; detail: string; playing?: boolean };
     try {
       res = await this.onAction(a);
     } catch (e) {
       res = { ok: false, detail: e instanceof Error ? e.message : 'It failed on the phone.' };
     }
-    this.send({ type: 'action_result', id: a.id, ok: res.ok, detail: res.detail });
+    this.send({ type: 'action_result', id: a.id, ok: res.ok, detail: res.detail, playing: res.playing === true });
   }
 
   private heartbeat(): void {

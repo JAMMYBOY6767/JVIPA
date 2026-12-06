@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  playResult, shortcutCallback, shortcutUrl,
   backoff, base64ToBytes, chunks, entryFor, linksIn, musicUrl, normaliseHost, openResult, orbState,
 } from '../src/core/protocol.ts';
 
@@ -23,6 +24,23 @@ test('what the phone reports never claims more than happened', () => {
   assert.deepEqual(openResult('youtube', true, false), { ok: true, detail: 'YouTube Music' });
   assert.deepEqual(openResult('amazon', false, true), { ok: true, detail: 'the Amazon Music website' });
   assert.equal(openResult('amazon', false, false).ok, false);
+});
+
+test('the Amazon Music shortcut', () => {
+  assert.equal(
+    shortcutUrl('Jammy Play', ' Chon & co '),
+    'shortcuts://x-callback-url/run-shortcut?name=Jammy%20Play&input=text&text=Chon%20%26%20co'
+      + '&x-success=jammy%3A%2F%2Fmusic%2Fok&x-error=jammy%3A%2F%2Fmusic%2Ferror&x-cancel=jammy%3A%2F%2Fmusic%2Fcancel',
+  );
+  assert.deepEqual(shortcutCallback('jammy://music/ok'), { outcome: 'ok', message: '' });
+  assert.deepEqual(shortcutCallback('jammy://music/error?errorMessage=Not+found%21'), { outcome: 'error', message: 'Not found!' });
+  assert.equal(shortcutCallback('https://evil.example/music/ok'), null);
+  assert.deepEqual(playResult('ok'), { ok: true, detail: 'Amazon Music', playing: true });
+  for (const o of ['error', 'cancel', 'timeout', 'no-shortcuts'] as const) {
+    const r = playResult(o);
+    assert.equal(r.ok, false);
+    assert.equal(r.playing, false); // never "playing" unless Shortcuts said so
+  }
 });
 
 test('orb states', () => {
