@@ -152,7 +152,9 @@ function Home({ pairing, settings, onSettings, onUnpaired }: {
         </View>
 
         <Pressable
-          onPressIn={() => void j.startTalking()}
+          onPressIn={() => {
+            if (!j.handsFree) void j.startTalking();
+          }}
           onPressOut={() => void j.stopTalking()}
           disabled={!connected}
           style={[styles.talk, j.recording && styles.talkOn, !connected && styles.talkOff]}
@@ -161,7 +163,7 @@ function Home({ pairing, settings, onSettings, onUnpaired }: {
           accessibilityHint="Hold while you speak, let go to send"
         >
           <Text style={[styles.talkText, j.recording && { color: C.bg }]}>
-            {j.recording ? 'Listening… let go to send' : 'Hold to talk'}
+            {j.handsFree ? 'Listening… tap to send' : j.recording ? 'Listening… let go to send' : 'Hold to talk'}
           </Text>
         </Pressable>
 

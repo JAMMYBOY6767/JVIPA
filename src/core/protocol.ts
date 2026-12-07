@@ -12,7 +12,7 @@ export type JarvisEvent = {
 };
 
 /** Sent in hello so the PC's log says which app a phone runs. Keep in step with app.json. */
-export const APP_VERSION = '1.2.0';
+export const APP_VERSION = '1.3.0';
 
 /** Why a song was only opened, not played: set to open the search, or an app that can't be told to play. */
 export type Autoplay = 'off' | 'unsupported';
@@ -141,6 +141,55 @@ export function openResult(app: MusicApp, inApp: boolean, inBrowser: boolean): {
   if (inApp) return { ok: true, detail: MUSIC_APPS[app] };
   if (inBrowser) return { ok: true, detail: `the ${MUSIC_APPS[app]} website` };
   return { ok: false, detail: `The phone couldn't open ${MUSIC_APPS[app]}.` };
+}
+
+// ---------- hands-free, from the home screen widget ----------
+
+/** The widget opens jammy://talk: Jammy starts listening straight away. */
+export function isTalkUrl(url: string): boolean {
+  return /^jammy:\/\/talk\/?(\?.*)?$/.test(url);
+}
+
+export type Heard = 'listening' | 'end' | 'nothing';
+
+/**
+ * Decides when a hands-free recording is over, from the mic level the phone already measures
+ * (RMS, 0..1, a few times a second). It learns how quiet the room is, counts speech as anything
+ * clearly louder, and ends after a pause once you've said something. No speech at all: nothing.
+ */
+export class EndOfSpeech {
+  static readonly PAUSE_MS = 1200;  // this long quiet after speaking: you're done
+  static readonly MIN_SPEECH_MS = 250;  // less than this isn't a request
+  static readonly GIVE_UP_MS = 7000;  // nothing said by now: stop listening
+  static readonly MAX_MS = 20000;  // never record longer than this
+
+  private readonly started: number;
+  private last: number;
+  private floor = 1;
+  private spokeMs = 0;
+  private lastSpeech = 0;
+
+  constructor(now: number) {
+    this.started = now;
+    this.last = now;
+  }
+
+  feed(rms: number, now: number): Heard {
+    const dt = Math.min(Math.max(now - this.last, 0), 500);
+    this.last = now;
+    this.floor = Math.min(this.floor, Math.max(rms, 0.001));
+    const loud = rms > Math.max(0.015, this.floor * 4);
+    if (loud) {
+      this.spokeMs += dt;
+      this.lastSpeech = now;
+    }
+    const spoke = this.spokeMs >= EndOfSpeech.MIN_SPEECH_MS;
+    const elapsed = now - this.started;
+    if (spoke && !loud && now - this.lastSpeech >= EndOfSpeech.PAUSE_MS) return 'end';
+    if (elapsed >= EndOfSpeech.MAX_MS) return spoke ? 'end' : 'nothing';
+    if (!spoke && elapsed >= EndOfSpeech.GIVE_UP_MS) return 'nothing';
+    return 'listening';
+  }
 }
 
 // ---------- the orb ----------

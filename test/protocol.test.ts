@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  APP_VERSION, musicHomeUrl, playResult, shortcutCallback, shortcutUrl,
+  APP_VERSION, EndOfSpeech, isTalkUrl, musicHomeUrl, playResult, shortcutCallback, shortcutUrl,
   backoff, base64ToBytes, chunks, entryFor, linksIn, musicUrl, normaliseHost, openResult, orbState,
 } from '../src/core/protocol.ts';
 
@@ -10,6 +10,42 @@ test('the version the app reports is the one it ships as', async () => {
   const { readFile } = await import('node:fs/promises');
   const app = JSON.parse(await readFile(new URL('../app.json', import.meta.url), 'utf8'));
   assert.equal(APP_VERSION, app.expo.version);
+});
+
+test('the widget link', () => {
+  assert.ok(isTalkUrl('jammy://talk'));
+  assert.ok(isTalkUrl('jammy://talk/'));
+  assert.ok(!isTalkUrl('jammy://music/ok'));
+  assert.ok(!isTalkUrl('https://evil.example/jammy://talk'));
+});
+
+/** Feed a level every 100 ms: [rms, how many ms of it]. Returns what was decided, and when. */
+function run(parts: [number, number][]): { heard: string; at: number } {
+  const e = new EndOfSpeech(0);
+  let t = 0;
+  for (const [rms, ms] of parts) {
+    for (let i = 0; i < ms; i += 100) {
+      t += 100;
+      const h = e.feed(rms, t);
+      if (h !== 'listening') return { heard: h, at: t };
+    }
+  }
+  return { heard: 'listening', at: t };
+}
+
+test('hands-free listening ends after you stop talking, not before', () => {
+  // a quiet room, two seconds of speech with a short breath in the middle, then quiet
+  const r = run([[0.003, 500], [0.08, 1000], [0.004, 400], [0.07, 800], [0.003, 3000]]);
+  assert.equal(r.heard, 'end');
+  assert.ok(r.at >= 2700 + EndOfSpeech.PAUSE_MS && r.at <= 2700 + EndOfSpeech.PAUSE_MS + 200, String(r.at));
+  // a noisy room: the floor is higher, and speech still has to stand out from it
+  assert.equal(run([[0.02, 500], [0.12, 1000], [0.02, 2000]]).heard, 'end');
+});
+
+test('hands-free listening gives up when nothing is said, and never runs forever', () => {
+  assert.deepEqual(run([[0.003, 10000]]), { heard: 'nothing', at: EndOfSpeech.GIVE_UP_MS });
+  assert.equal(run([[0.003, 300], [0.06, 100], [0.003, 9000]]).heard, 'nothing');  // a click isn't a request
+  assert.deepEqual(run([[0.003, 300], [0.09, 30000]]), { heard: 'end', at: EndOfSpeech.MAX_MS });
 });
 
 test('only a Tailscale name is accepted as the PC address', () => {

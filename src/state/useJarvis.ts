@@ -6,7 +6,8 @@ import { AppState, Linking } from 'react-native';
 import JammyAudio from '../../modules/jammy-audio/index.ts';
 import { JarvisLink, type SocketLike, type Status } from '../core/link.ts';
 import {
-  type ActionRequest, type Autoplay, type DesktopState, type Entry, MUSIC_APPS, type OrbState, SHORTCUT_NAME, type ShortcutOutcome,
+  type ActionRequest, type Autoplay, type DesktopState, EndOfSpeech, type Entry, isTalkUrl, MUSIC_APPS, type OrbState,
+  SHORTCUT_NAME, type ShortcutOutcome,
   base64ToBytes, entryFor, eventsUrl, musicHomeUrl, musicUrl, openResult, orbState, playResult, shortcutCallback, shortcutUrl,
 } from '../core/protocol.ts';
 import type { Pairing, Settings } from './store.ts';
@@ -49,6 +50,11 @@ export function useJarvis(pairing: Pairing | null, settings: Settings, onUnpaire
   const [music, setMusic] = useState<LastMusic | null>(null);
   const [musicFresh, setMusicFresh] = useState(false);
   const [level, setLevel] = useState(0);
+  const [handsFree, setHandsFree] = useState(false);  // listening from the widget: no button to hold
+  const [wantTalk, setWantTalk] = useState(false);  // the widget opened us: listen once connected
+  const ending = useRef<EndOfSpeech | null>(null);
+  const stopRef = useRef<() => Promise<void>>(async () => {});
+  const cancelRef = useRef<() => Promise<void>>(async () => {});
   const linkRef = useRef<JarvisLink | null>(null);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
@@ -135,7 +141,15 @@ export function useJarvis(pairing: Pairing | null, settings: Settings, onUnpaire
     });
     const subs = [
       JammyAudio.addListener('onPlaybackDone', () => setPlaying(false)),
-      JammyAudio.addListener('onLevel', (e) => setLevel(e.rms)),
+      JammyAudio.addListener('onLevel', (e) => {
+        setLevel(e.rms);
+        const heard = ending.current?.feed(e.rms, Date.now());
+        if (heard === 'end') void stopRef.current();
+        else if (heard === 'nothing') {
+          void cancelRef.current();
+          flash("I didn't hear anything, so nothing was sent.");
+        }
+      }),
       JammyAudio.addListener('onRouteChange', (e) => {
         if (e.lost) flash('Headphones disconnected.');
       }),
@@ -168,26 +182,30 @@ export function useJarvis(pairing: Pairing | null, settings: Settings, onUnpaire
   }, [settings.music]);
 
   // ---------- push-to-talk ----------
-  const startTalking = useCallback(async () => {
+  const startTalking = useCallback(async (): Promise<boolean> => {
     const link = linkRef.current;
     if (!link || link.status !== 'connected') {
       flash("Not connected to the PC, so nothing would be sent.", true);
-      return;
+      return false;
     }
     if (!(await JammyAudio.requestMicPermission())) {
       flash('Jammy needs the microphone. Allow it in Settings › Jammy.', true);
-      return;
+      return false;
     }
     if (playing || link.desktop === 'thinking' || link.desktop === 'speaking') link.stop(); // interrupt
     try {
       await JammyAudio.startRecording();
       setRecording(true);
+      return true;
     } catch (e) {
       flash(e instanceof Error ? e.message : "The microphone didn't start.", true);
+      return false;
     }
   }, [flash, playing]);
 
   const stopTalking = useCallback(async () => {
+    ending.current = null;
+    setHandsFree(false);
     if (!recording) return;
     setRecording(false);
     setLevel(0);
@@ -201,9 +219,45 @@ export function useJarvis(pairing: Pairing | null, settings: Settings, onUnpaire
   }, [recording, flash]);
 
   const cancelTalking = useCallback(async () => {
+    ending.current = null;
+    setHandsFree(false);
     setRecording(false);
     await JammyAudio.cancelRecording();
   }, []);
+  stopRef.current = stopTalking;
+  cancelRef.current = cancelTalking;
+
+  // ---------- hands-free, from the home screen widget ----------
+  const talkHandsFree = useCallback(async () => {
+    if (recording) return;
+    if (await startTalking()) {
+      ending.current = new EndOfSpeech(Date.now());
+      setHandsFree(true);
+    }
+  }, [recording, startTalking]);
+
+  useEffect(() => {
+    const opened = (url: string | null | undefined) => {
+      if (url && isTalkUrl(url)) setWantTalk(true);
+    };
+    void Linking.getInitialURL().then(opened);
+    const sub = Linking.addEventListener('url', ({ url }) => opened(url));
+    return () => sub.remove();
+  }, []);
+
+  useEffect(() => {
+    if (!wantTalk) return;
+    if (status === 'connected') {
+      setWantTalk(false);
+      void talkHandsFree();
+      return;
+    }
+    const t = setTimeout(() => {
+      setWantTalk(false);
+      flash("Couldn't reach the PC, so I'm not listening. Is Tailscale on?", true);
+    }, 12000);
+    return () => clearTimeout(t);
+  }, [wantTalk, status, talkHandsFree, flash]);
 
   const sendText = useCallback((text: string) => {
     const t = text.trim();
@@ -239,7 +293,7 @@ export function useJarvis(pairing: Pairing | null, settings: Settings, onUnpaire
     : null;
 
   return {
-    status, desktop, entries, orb, level, recording, playing, notice, music, confirmPending,
+    status, desktop, entries, orb, level, recording, handsFree, playing, notice, music, confirmPending,
     startTalking, stopTalking, cancelTalking, sendText, answer, stop,
     reopenMusic: () => music && JammyAudio.openURL(music.url, false),
   };
