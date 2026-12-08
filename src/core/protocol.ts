@@ -12,7 +12,7 @@ export type JarvisEvent = {
 };
 
 /** Sent in hello so the PC's log says which app a phone runs. Keep in step with app.json. */
-export const APP_VERSION = '1.3.0';
+export const APP_VERSION = '1.3.1';
 
 /** Why a song was only opened, not played: set to open the search, or an app that can't be told to play. */
 export type Autoplay = 'off' | 'unsupported';

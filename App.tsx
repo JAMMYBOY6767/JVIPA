@@ -1,6 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import {
@@ -78,6 +78,7 @@ function Home({ pairing, settings, onSettings, onUnpaired }: {
 
   return (
     <SafeAreaView style={styles.page}>
+     <KeyboardAvoidingView style={styles.page} behavior="padding">
       <View style={styles.top}>
         <View style={styles.pill} accessible accessibilityLabel={`Connection: ${j.status}`}>
           <View
@@ -176,6 +177,7 @@ function Home({ pairing, settings, onSettings, onUnpaired }: {
           accessibilityLabel="Type to JARVIS"
         />
       </View>
+     </KeyboardAvoidingView>
 
       <Conversation visible={showChat} onClose={() => setShowChat(false)} entries={j.entries} />
       <SettingsSheet
