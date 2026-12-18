@@ -121,8 +121,21 @@ Spotify accepted it, and tells you why if not.
 
 ## 7. NEXUS from the phone (PORTAL)
 
-The **NEXUS** button at the top of Jammy lets you give NEXUS a job, follow its jobs and read the
-answers. You can also start NEXUS on the PC if it isn't running. The phone talks to **PORTAL**, a
+The **NEXUS** button at the top of Jammy opens all of NEXUS's own app. A row along the top
+switches between its screens:
+
+- **Reasoning**: give NEXUS any objective; it plans it and picks the capabilities.
+- **ATLAS**, **SCOUT**: give that mode an objective, and read its jobs and answers.
+- **OVERWATCH**: the PC's live CPU, memory, disk and battery, its busiest processes, its open
+  windows, and opening an installed app on it. You can also give OVERWATCH an objective.
+- **AUTOPILOT**: give it a coding objective; it writes code and runs commands on the PC.
+- **MENTOR**: create a curriculum, open its modules, have NEXUS teach a lesson, add short-answer,
+  quiz or coding exercises and get them graded. Press and hold a curriculum to delete it.
+- **Projects**: create one and make it active; jobs then go to that project.
+- **Memory**: recall what NEXUS knows about something.
+- **History**: every job this phone gave NEXUS, and unpairing.
+
+If NEXUS isn't running, **Start it** at the top starts it on the PC. The phone talks to **PORTAL**, a
 small gateway inside JammyCORE Core on the PC (port 4810). It never talks to NEXUS directly,
 because NEXUS has no login of its own.
 
@@ -141,12 +154,13 @@ Once, on the PC:
 
 On the iPhone, with Tailscale on: Jammy › **NEXUS** › type the code › **Pair NEXUS**.
 
-- **Let it change files and apps** is off by default. When off, NEXUS is offered only research,
-  notes and learning (ATLAS, SCOUT, MENTOR). Turn it on for a job that should write code, run
-  commands or open apps (AUTOPILOT, OVERWATCH). NEXUS picks its tools from what it is offered;
-  it is a strong limit, not a lock.
-- To unpair, use NEXUS › **Unpair NEXUS** on the phone, or **Forget** in JAMMYOS › Settings ›
-  Phone. JARVIS stays paired either way.
+- ATLAS, SCOUT and MENTOR jobs are offered only research, notes and learning tools. AUTOPILOT and
+  OVERWATCH jobs may change files, run commands and open apps: that is what they are for. In
+  Reasoning, **Let it change files and apps** is off by default. NEXUS picks its tools from what
+  it is offered; it is a strong limit, not a lock.
+- The phone can't change NEXUS's model or API key. Do that in NEXUS › Settings on the PC.
+- To unpair, use NEXUS › History › **Unpair NEXUS** on the phone, or **Forget** in JAMMYOS ›
+  Settings › Phone. JARVIS stays paired either way.
 
 ## 8. Updating
 

@@ -54,6 +54,17 @@ export async function saveNexusKey(key: string): Promise<void> {
 
 export async function forgetNexusKey(): Promise<void> {
   await SecureStore.deleteItemAsync('jammy.nexus', OPTS);
+  await SecureStore.deleteItemAsync('jammy.nexus.project', OPTS);
+}
+
+/** The NEXUS project jobs go to, as on the PC's NEXUS. */
+export async function loadNexusProject(): Promise<string | null> {
+  return SecureStore.getItemAsync('jammy.nexus.project', OPTS);
+}
+
+export async function saveNexusProject(id: string | null): Promise<void> {
+  if (id) await SecureStore.setItemAsync('jammy.nexus.project', id, OPTS);
+  else await SecureStore.deleteItemAsync('jammy.nexus.project', OPTS);
 }
 
 export async function loadSettings(): Promise<Settings> {

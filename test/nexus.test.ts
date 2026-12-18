@@ -46,7 +46,24 @@ test('every call carries the key; a job says whether changes are allowed', async
   const r = await c.submit('  Research Expo 58  ', false);
   assert.ok(r.ok);
   assert.equal(seen[0]!.headers.authorization, 'Bearer pk_key');
-  assert.deepEqual(JSON.parse(seen[0]!.body!), { objective: 'Research Expo 58', changes: false });
+  assert.deepEqual(JSON.parse(seen[0]!.body!), { objective: 'Research Expo 58', changes: false, mode: 'nexus', projectId: null });
+  await c.submit('Compare two libs', false, 'scout', 'p1');
+  assert.deepEqual(JSON.parse(seen[1]!.body!), { objective: 'Compare two libs', changes: false, mode: 'scout', projectId: 'p1' });
+});
+
+test("the NEXUS screens' calls go through PORTAL's /v1/nexus/api", async () => {
+  const { f, seen } = fake(() => ({ status: 200, body: [] }));
+  const c = new NexusClient('b', 'k', f);
+  await c.processes('cpu', 5);
+  await c.answer('ex 1', 'my answer');
+  await c.deleteCurriculum('c1');
+  assert.deepEqual(seen.map((s) => [s.method, s.url]), [
+    ['GET', 'b/v1/nexus/api/overwatch/processes?limit=5&sort=cpu'],
+    ['POST', 'b/v1/nexus/api/mentor/exercises/ex%201/answer'],
+    ['DELETE', 'b/v1/nexus/api/mentor/curricula/c1'],
+  ]);
+  assert.deepEqual(JSON.parse(seen[1]!.body!), { answer: 'my answer' });
+  assert.equal(seen[2]!.body, undefined);
 });
 
 test('401 means unpaired, NEXUS down is flagged, offline is explained', async () => {

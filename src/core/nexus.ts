@@ -7,11 +7,77 @@ export const PORTAL_PORT = 8443;
 
 export type NexusStatus = { running: boolean; detail: string };
 
+/** NEXUS's modes, as its own app names them. `nexus` is plain Reasoning: NEXUS picks. */
+export const MODES = ['nexus', 'atlas', 'overwatch', 'scout', 'autopilot', 'mentor'] as const;
+export type Mode = (typeof MODES)[number];
+
+export const MODE_INFO: Record<Mode, {
+  name: string; sub: string; color: string; blurb: string; examples: string[]; changes: boolean;
+}> = {
+  nexus: {
+    name: 'Reasoning', sub: 'Give NEXUS an objective', color: '#5CC8FF', changes: false,
+    blurb: 'Nemotron plans it, hands the parts to the right capabilities and reports back.',
+    examples: ['Plan my week around finishing PORTAL', 'What did I work on in NEXUS this month?'],
+  },
+  atlas: {
+    name: 'ATLAS', sub: 'Personal Intelligence', color: '#38BDF8', changes: false,
+    blurb: 'Memory, file indexing and search across everything you work on.',
+    examples: ['Index my NEXUS project and summarize its structure', 'Search my notes for anything about authentication'],
+  },
+  overwatch: {
+    name: 'OVERWATCH', sub: 'Desktop Intelligence', color: '#F59E0B', changes: true,
+    blurb: 'Live system monitor, windows and processes, and app launching on the PC.',
+    examples: ['List the apps currently running', 'Check what is using the most memory'],
+  },
+  scout: {
+    name: 'SCOUT', sub: 'Research Intelligence', color: '#A78BFA', changes: false,
+    blurb: 'Web research, GitHub analysis and technical comparisons, with sources.',
+    examples: ['Compare LanceDB and Chroma for local vector search', 'Research best practices for Tauri auto-updates'],
+  },
+  autopilot: {
+    name: 'AUTOPILOT', sub: 'Autonomous Development', color: '#34D399', changes: true,
+    blurb: 'Writes code, runs commands and tests, and scaffolds projects on the PC.',
+    examples: ['Scaffold a FastAPI service with a health endpoint and tests', 'Run the test suite and fix failures'],
+  },
+  mentor: {
+    name: 'MENTOR', sub: 'Personal Learning', color: '#FB7185', changes: false,
+    blurb: 'Curricula, lessons, exercises and tracked progress.',
+    examples: ['Build me a 4-week plan to learn Rust', 'Quiz me on async programming'],
+  },
+};
+
+export type Project = { id: string; name: string; description: string; status: string; created_at: string };
+
+export type CurriculumSummary = {
+  id: string; topic: string; level: string; weeks: number;
+  modules_total: number; modules_done: number; avg_score: number | null;
+};
+export type ModuleSummary = { id: string; title: string; goals: string[]; status: string; best_score: number | null };
+export type Curriculum = CurriculumSummary & { summary?: string; modules: ModuleSummary[] };
+export type Exercise = {
+  id: string; kind: string; prompt: string; last_score?: number | null; last_feedback?: string | null;
+};
+export type Module = { id: string; title: string; status: string; lesson?: string | null; exercises: Exercise[] };
+export type Graded = { score: number; feedback: string; module_completed?: boolean };
+
+export type SystemInfo = {
+  os: string; host: string; cpu_percent: number; cpu_cores: number;
+  mem_percent: number; mem_used_gb: number; mem_total_gb: number;
+  disks: { mount: string; total_gb: number; used_gb: number; percent: number }[];
+  battery: { percent: number; plugged: boolean } | null;
+  uptime_hours: number;
+};
+export type Proc = { pid: number; name: string; mem_mb: number; cpu: number };
+export type Win = { title: string; process: string; pid: number };
+
 export type NexusJob = {
   id: string;
   objective: string;
   /** NEXUS was allowed to change files and apps for this job. */
   changes: boolean;
+  /** Older jobs have none: they were plain Reasoning jobs. */
+  mode?: Mode;
+  projectId?: string | null;
   device: string;
   created: string;
   status: 'running' | 'done' | 'failed' | 'lost';
@@ -36,7 +102,9 @@ async function call<T>(f: Fetch, base: string, method: string, path: string, key
   let r: Awaited<ReturnType<Fetch>>;
   try {
     r = await f(base + path, {
-      method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(20_000),
+      method, headers, body: body === undefined ? undefined : JSON.stringify(body),
+      // Lessons, curricula and grading wait on Nemotron on the PC.
+      signal: AbortSignal.timeout(method === 'POST' ? 200_000 : 20_000),
     });
   } catch {
     return { ok: false, why: "Can't reach the PC. Is Tailscale on, and is the PC awake?" };
@@ -81,12 +149,43 @@ export class NexusClient {
     return r.ok ? { ok: true, value: r.value.jobs } : r;
   }
 
-  async submit(objective: string, changes: boolean): Promise<Result<NexusJob>> {
+  async submit(objective: string, changes: boolean, mode: Mode = 'nexus', projectId: string | null = null): Promise<Result<NexusJob>> {
     const text = objective.trim();
     if (!text) return { ok: false, why: 'Say what NEXUS should do.' };
-    const r = await call<{ job: NexusJob }>(this.f, this.base, 'POST', '/v1/nexus/jobs', this.key, { objective: text, changes });
+    const r = await call<{ job: NexusJob }>(this.f, this.base, 'POST', '/v1/nexus/jobs', this.key, { objective: text, changes, mode, projectId });
     return r.ok ? { ok: true, value: r.value.job } : r;
   }
+
+  /** One of NEXUS's own API calls, through PORTAL (which lists the ones a phone may make). */
+  api<T>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown): Promise<Result<T>> {
+    return call<T>(this.f, this.base, method, `/v1/nexus${path}`, this.key, method === 'POST' ? (body ?? {}) : undefined);
+  }
+
+  // ---------- the NEXUS screens
+
+  projects = () => this.api<Project[]>('GET', '/api/projects');
+  createProject = (name: string, description: string) =>
+    this.api<Project>('POST', '/api/projects', { name: name.trim(), description: description.trim(), capabilities: [] });
+  memoryStats = () => this.api<Record<string, unknown>>('GET', '/api/memory/stats');
+  recall = (objective: string, projectId: string | null) =>
+    this.api<Record<string, unknown>>('POST', '/api/context', { objective, project_id: projectId, capabilities: null });
+  settings = () => this.api<{ has_key: boolean; key_hint: string; model: string }>('GET', '/api/settings');
+
+  curricula = () => this.api<CurriculumSummary[]>('GET', '/api/mentor/curricula');
+  createCurriculum = (topic: string, level: string, weeks: number) =>
+    this.api<Curriculum>('POST', '/api/mentor/curricula', { topic: topic.trim(), level, weeks });
+  curriculum = (id: string) => this.api<Curriculum>('GET', `/api/mentor/curricula/${encodeURIComponent(id)}`);
+  deleteCurriculum = (id: string) => this.api<{ ok: true }>('DELETE', `/api/mentor/curricula/${encodeURIComponent(id)}`);
+  module = (id: string) => this.api<Module>('GET', `/api/mentor/modules/${encodeURIComponent(id)}`);
+  lesson = (id: string) => this.api<unknown>('POST', `/api/mentor/modules/${encodeURIComponent(id)}/lesson`);
+  exercise = (id: string, kind: string) => this.api<Exercise>('POST', `/api/mentor/modules/${encodeURIComponent(id)}/exercises`, { kind });
+  answer = (id: string, answer: string) => this.api<Graded>('POST', `/api/mentor/exercises/${encodeURIComponent(id)}/answer`, { answer });
+
+  system = () => this.api<SystemInfo>('GET', '/api/overwatch/system');
+  processes = (sort: 'memory' | 'cpu', limit = 10) => this.api<Proc[]>('GET', `/api/overwatch/processes?limit=${limit}&sort=${sort}`);
+  windows = () => this.api<Win[]>('GET', '/api/overwatch/windows');
+  apps = (q: string) => this.api<string[]>('GET', `/api/overwatch/apps?q=${encodeURIComponent(q)}`);
+  openApp = (name: string) => this.api<{ launched: string }>('POST', '/api/overwatch/open', { name });
 
   /** Tells the PC to forget this phone. */
   unpair(): Promise<Result<{ ok: true }>> {
