@@ -78,6 +78,12 @@ test('401 means unpaired, NEXUS down is flagged, offline is explained', async ()
   assert.ok(!r3.ok && /Tailscale/.test(r3.why));
 });
 
+test("a slow call's failure, sent inside a 200 to keep the line open, is still a failure", async () => {
+  const c = new NexusClient('b', 'k', fake(() => ({ status: 200, body: { portalError: 'No Nemotron API key set.', status: 400 } })).f);
+  const r = await c.lesson('m1');
+  assert.deepEqual(r, { ok: false, why: 'No Nemotron API key set.', down: false });
+});
+
 test('a finished job reads as steps', () => {
   const r = readable('completed\n- Answer [completed]: Tailscale is a VPN.\nSecond line\n- Save note [failed]: disk full');
   assert.equal(r.headline, 'completed');

@@ -109,7 +109,12 @@ async function call<T>(f: Fetch, base: string, method: string, path: string, key
   } catch {
     return { ok: false, why: "Can't reach the PC. Is Tailscale on, and is the PC awake?" };
   }
-  const v = (await r.json().catch(() => ({}))) as { error?: string; code?: string };
+  const v = (await r.json().catch(() => ({}))) as { error?: string; code?: string; portalError?: string };
+  // A slow call (it waits on Nemotron) always answers 200 to keep the connection alive; a failure
+  // comes inside it. See PORTAL in JammyCORE, services/core/src/portal.ts.
+  if (r.ok && v && typeof v === 'object' && typeof v.portalError === 'string') {
+    return { ok: false, why: v.portalError, down: v.code === 'nexus_down' };
+  }
   if (r.ok) return { ok: true, value: v as T };
   if (r.status === 401) return { ok: false, why: 'This phone is no longer paired for NEXUS.', unpaired: true };
   if (r.status === 404 && !v.error) {

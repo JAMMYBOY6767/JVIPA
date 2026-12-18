@@ -192,8 +192,9 @@ function ModuleView({ id, onBack }: { id: string; onBack: () => void }) {
       )}
 
       <Section title="Exercises" />
+      <Hint>Add one: a short answer, a quiz, or a coding task. NEXUS grades what you write.</Hint>
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        {([['short_answer', 'Short answer'], ['quiz', 'Quiz'], ['coding', 'Coding']] as const).map(([k, l]) => (
+        {([['short_answer', 'Short'], ['quiz', 'Quiz'], ['coding', 'Code']] as const).map(([k, l]) => (
           <View key={k} style={{ flex: 1 }}>
             <Button small ghost label={`+ ${l}`} busy={busy === k} disabled={!!busy} onPress={() => run(k, () => n.client.exercise(id, k))} />
           </View>
