@@ -7,7 +7,7 @@ import { type Entry, MUSIC_APPS, linksIn } from '../core/protocol.ts';
 import type { Settings } from '../state/store.ts';
 import { C } from './theme.ts';
 
-function Sheet({ title, visible, onClose, children }: {
+export function Sheet({ title, visible, onClose, children }: {
   title: string; visible: boolean; onClose: () => void; children: React.ReactNode;
 }) {
   return (

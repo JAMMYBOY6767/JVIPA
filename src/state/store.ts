@@ -42,6 +42,20 @@ export async function lastHost(): Promise<string> {
   return (await SecureStore.getItemAsync('jammy.host', OPTS)) ?? '';
 }
 
+// NEXUS (through PORTAL on the PC) has its own key, separate from JARVIS's.
+
+export async function loadNexusKey(): Promise<string | null> {
+  return SecureStore.getItemAsync('jammy.nexus', OPTS);
+}
+
+export async function saveNexusKey(key: string): Promise<void> {
+  await SecureStore.setItemAsync('jammy.nexus', key, OPTS);
+}
+
+export async function forgetNexusKey(): Promise<void> {
+  await SecureStore.deleteItemAsync('jammy.nexus', OPTS);
+}
+
 export async function loadSettings(): Promise<Settings> {
   try {
     const raw = await SecureStore.getItemAsync('jammy.settings', OPTS);

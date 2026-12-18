@@ -8,6 +8,7 @@ import {
   saveSettings,
 } from './src/state/store.ts';
 import { useJarvis } from './src/state/useJarvis.ts';
+import { NexusSheet } from './src/ui/Nexus.tsx';
 import { Orb } from './src/ui/Orb.tsx';
 import { Pair } from './src/ui/Pair.tsx';
 import { Conversation, SettingsSheet } from './src/ui/Sheets.tsx';
@@ -71,6 +72,7 @@ function Home({ pairing, settings, onSettings, onUnpaired }: {
   const j = useJarvis(pairing, settings, onUnpaired);
   const [showChat, setShowChat] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [showNexus, setShowNexus] = useState(false);
   const [typed, setTyped] = useState('');
   const lastJarvis = [...j.entries].reverse().find((e) => e.kind === 'jarvis');
   const connected = j.status === 'connected';
@@ -88,9 +90,14 @@ function Home({ pairing, settings, onSettings, onUnpaired }: {
             {connected ? 'PC connected' : j.status === 'connecting' ? 'Connecting…' : 'PC not connected'}
           </Text>
         </View>
-        <Pressable onPress={() => setShowSettings(true)} hitSlop={12} accessibilityRole="button">
-          <Text style={styles.topLink}>Settings</Text>
-        </Pressable>
+        <View style={styles.topLinks}>
+          <Pressable onPress={() => setShowNexus(true)} hitSlop={12} accessibilityRole="button" accessibilityLabel="Open NEXUS">
+            <Text style={[styles.topLink, { color: '#A394FF' }]}>NEXUS</Text>
+          </Pressable>
+          <Pressable onPress={() => setShowSettings(true)} hitSlop={12} accessibilityRole="button">
+            <Text style={styles.topLink}>Settings</Text>
+          </Pressable>
+        </View>
       </View>
 
       <View style={styles.center}>
@@ -180,6 +187,7 @@ function Home({ pairing, settings, onSettings, onUnpaired }: {
      </KeyboardAvoidingView>
 
       <Conversation visible={showChat} onClose={() => setShowChat(false)} entries={j.entries} />
+      <NexusSheet visible={showNexus} onClose={() => setShowNexus(false)} host={pairing.host} />
       <SettingsSheet
         visible={showSettings} onClose={() => setShowSettings(false)} status={j.status} host={pairing.host}
         settings={settings} onChange={onSettings}
@@ -200,6 +208,7 @@ const styles = StyleSheet.create({
   pill: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   dot: { width: 8, height: 8, borderRadius: 4 },
   pillText: { color: C.dim, fontSize: 14 },
+  topLinks: { flexDirection: 'row', gap: 20 },
   topLink: { color: '#5CC8FF', fontSize: 15 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 28 },
   stateLabel: { color: C.dim, fontSize: 14, marginTop: -8, letterSpacing: 0.3 },

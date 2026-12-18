@@ -119,7 +119,36 @@ Now "play Chon" into Jammy: the PC finds it on your account and starts it in Spo
 If Spotify isn't running on the phone, Jammy opens it first. JARVIS says "Playing…" only when
 Spotify accepted it, and tells you why if not.
 
-## 7. Updating
+## 7. NEXUS from the phone (PORTAL)
+
+The **NEXUS** button at the top of Jammy lets you give NEXUS a job, follow its jobs and read the
+answers. You can also start NEXUS on the PC if it isn't running. The phone talks to **PORTAL**, a
+small gateway inside JammyCORE Core on the PC (port 4810). It never talks to NEXUS directly,
+because NEXUS has no login of its own.
+
+Once, on the PC:
+
+1. Make sure JammyCORE Core is running. JAMMYOS and BRIDGE start it. PORTAL starts with it.
+2. Let Tailscale pass PORTAL to your devices, on its own port, and keep doing it after restarts:
+
+   ```powershell
+   & "C:\Program Files\Tailscale\tailscale.exe" serve --bg --https=8443 http://127.0.0.1:4810
+   ```
+
+   As with JARVIS, never use `tailscale funnel`.
+3. In JAMMYOS › Settings › **Phone**, press **Show a pairing code**. It works once, for five
+   minutes.
+
+On the iPhone, with Tailscale on: Jammy › **NEXUS** › type the code › **Pair NEXUS**.
+
+- **Let it change files and apps** is off by default. When off, NEXUS is offered only research,
+  notes and learning (ATLAS, SCOUT, MENTOR). Turn it on for a job that should write code, run
+  commands or open apps (AUTOPILOT, OVERWATCH). NEXUS picks its tools from what it is offered;
+  it is a strong limit, not a lock.
+- To unpair, use NEXUS › **Unpair NEXUS** on the phone, or **Forget** in JAMMYOS › Settings ›
+  Phone. JARVIS stays paired either way.
+
+## 8. Updating
 
 Change the code, push to `main` (or tag a version), wait for the build, install the new `.ipa` in
 SideStore over the old one. Your pairing stays in the Keychain.
@@ -129,8 +158,11 @@ SideStore over the old one. Your pairing stays in the Keychain.
 Tested on the PC: the phone protocol against the real JARVIS server (pairing, a recording sent and
 the reply audio received byte for byte, music actions reporting what actually happened, stop,
 refusals, being unpaired), the app's logic, the TypeScript, and that the iOS JavaScript bundles.
+NEXUS: the phone's NEXUS code against the real PORTAL and the real NEXUS on the PC (pairing,
+starting NEXUS, a job sent and its answer read back, unpairing, a forgotten key refused).
 
 **Not tested yet, because it needs your iPhone:** the native audio module compiling in the cloud
 build, recording and playback, Bluetooth routing, music ducking, whether YouTube Music / Amazon
-Music links open their apps, SideStore install and refresh, and the connection over Tailscale.
+Music links open their apps, SideStore install and refresh, the connection over Tailscale, and the
+NEXUS screen on a real iPhone.
 Tell me what happens and I'll fix what doesn't work.
